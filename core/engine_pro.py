@@ -199,3 +199,5 @@ plt.title("Curva de Capital – Trading Lab")
 plt.xlabel("Tiempo")
 plt.ylabel("Capital ($)")
 plt.show()
+
+# update proyecto completo
