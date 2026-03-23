@@ -201,3 +201,4 @@ plt.ylabel("Capital ($)")
 plt.show()
 
 # update proyecto completo
+# conexión final ok
