@@ -1,6 +1,5 @@
 from core.metrics import calcular_retorno, max_drawdown
 
-
 def generar_reporte(capital_inicial, capital_final, curva_capital):
 
     retorno = calcular_retorno(capital_inicial, capital_final)

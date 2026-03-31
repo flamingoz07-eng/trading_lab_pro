@@ -44,161 +44,115 @@ for _ in range(PASOS):
 
 signals = moving_average_strategy(prices)
 
-
 # =========================
 # SIMULACIÓN DE TRADING
 # =========================
+
+ma_fast = 0
+ma_slow = 0
+
 for i in range(PASOS):
 
     current_price = prices[i]
     signal = signals[i]
-# media móvil de tendencia
-if i >= 50:
-    ma_trend = sum(prices[i-50:i]) / 50
-else:
-    ma_trend = current_price
+
+    # Medias móviles
+    ma_fast = sum(prices[i-10:i]) / 10 if i >= 10 else current_price
+    ma_slow = sum(prices[i-30:i]) / 30 if i >= 30 else current_price
+    
+    # =========================
+    #  MEDIA DE TENDENCIA
+    # =========================
+    if i >= 50:
+        ma_trend = sum(prices[i-50:i]) / 50
+    else:
+        ma_trend = current_price
 
     estado = "💵 EFECTIVO" if position == 0 else "📈 COMPRADO"
 
-if  signal == "BUY" and position == 0 and current_price > ma_trend:
+    # BUY
+    if position == 0 and ma_fast > ma_slow:
 
-    stop_loss = current_price * 0.02
+        stop_loss = current_price * 0.02
+        size = risk_manager.calcular_tamano_posicion(stop_loss)
 
-    size = risk_manager.calcular_tamano_posicion(stop_loss)
+        precio_real, coste = broker.ejecutar_compra(current_price, size)
 
-    precio_real, coste = broker.ejecutar_compra(current_price, size)
+        if coste <= capital:
 
-    if coste <= capital:
-       position = size
-       capital -= coste
-       stop_price = precio_real - stop_loss
-       take_profit = precio_real + (stop_loss * 2)
-    
-    
-    print (f"🟢 BUY {size:.0f} @ {precio_real:6.2f} | STOP {stop_price:6.2f}")
-    
-else:
-    print("⚠️ Capital insuficiente para abrir posición")
+            position = size
+            capital -= coste
 
-size = risk_manager.calcular_tamano_posicion(stop_loss)
+            stop_price = precio_real - stop_loss
+            take_profit = precio_real + (stop_loss * 2)
 
+            risk_manager.actualizar_capital(capital)
 
-if coste <= capital:
+            print(f"🟢 BUY {size:.0f} @ {precio_real:.2f} | STOP {stop_price:.2f}")
 
-    position = size
-    capital -= coste
+        else:
+            print("⚠️ Capital insuficiente")
 
-    
-    stop_price = precio_real - stop_loss
+    # =========================
+    # SELL / EXIT
+    # =========================
+    if position > 0:
 
-    risk_manager.actualizar_capital(capital)
+        # STOP LOSS
+        if current_price <= stop_price:
+            precio_real, ingreso = broker.ejecutar_venta(current_price, position)
+            capital = ingreso
+            position = 0
 
-    print(f"🟢 BUY {size:.0f} @ {precio_real:6.2f} | STOP {stop_price:6.2f}")
+            risk_manager.actualizar_capital(capital)
 
-else:
-       print("⚠️ Capital insuficiente para abrir posición")
-       stop_loss = 2
-       size = risk_manager.calcular_tamano_posicion(stop_loss)
+            print(f"🛑 STOP LOSS @ {precio_real:.2f}")
 
-       precio_real, coste = broker.ejecutar_compra(current_price, size)
+        # TAKE PROFIT
+        elif current_price >= take_profit:
+            precio_real, ingreso = broker.ejecutar_venta(current_price, position)
+            capital = ingreso
+            position = 0
 
-if  coste <= capital:
+            risk_manager.actualizar_capital(capital)
 
-        position = size
-        capital -= coste
+            print(f"🟢 TAKE PROFIT @ {precio_real:.2f}")
 
-        print(f"🟢 BUY {size:.0f} @ {current_price:6.2f}")
-        risk_manager.actualizar_capital(capital)
-else:
-            print("⚠️ Capital insuficiente para abrir posición")
-if  signal == "BUY" and position == 0:
-
-    stop_loss = 2
-    size = risk_manager.calcular_tamano_posicion(stop_loss)
-
-    precio_real, coste = broker.ejecutar_compra(current_price, size)
-
-    if coste <= capital:
-
-        position = size
-        capital -= coste
-
-        stop_price = precio_real - stop_loss
-
-        risk_manager.actualizar_capital(capital)
-
-        print(f"🟢 BUY {size:.0f} @ {precio_real:6.2f} | STOP {stop_price:6.2f}")
-
-else:
-        print("⚠️ Capital insuficiente para abrir posición")
-
-
-# 🔴 AQUÍ agregamos el STOP LOSS
-if    position > 0 and current_price <= stop_price:
-
-    precio_real, ingreso = broker.ejecutar_venta(current_price, position)
-
-    capital = ingreso
-    position = 0
-
-    risk_manager.actualizar_capital(capital)
-
-    print(f"🛑 STOP LOSS @ {precio_real:6.2f}")
-
-
-elif signal == "SELL" and position > 0:
-
-    precio_real, ingreso = broker.ejecutar_venta(current_price, position)
-
-    capital = ingreso
-    position = 0
-
-    risk_manager.actualizar_capital(capital)
-
-    print(f"🔴 SELL @ {precio_real:6.2f}")
-
-elif signal == "SELL" and position > 0:  
-
-    ingreso = position * current_price
-    capital = ingreso
-    position = 0
-    print(f"🔴 SELL @ {current_price:6.2f}")
- 
-    precio_real, ingreso = broker.ejecutar_venta(current_price, position)
-    capital = ingreso
-    position = 0
-
-    print(f"🔴 SELL @ {current_price:6.2f}")
-    risk_manager.actualizar_capital(capital)
+    # =========================
+    # TRACKING
+    # =========================
+        
     equity = capital if position == 0 else position * current_price
     capital_curve.append(equity)
-
+        
     print(
-        f"Paso {i:03d} | Precio: {current_price:6.2f} | "
+        f"Paso {i:03d} | Precio: {current_price:.2f} | "
         f"Capital: {equity:,.0f} | Estado: {estado}"
-    )
+        )
 
     time.sleep(VELOCIDAD)
 
-# =========================
-# CIERRE
-# =========================
+    # =========================
+    # CIERRE
+    # =========================
 if  position > 0:
-    capital = position * prices[-1]
+         capital = position * prices[-1]
 
-    print("-" * 50)
-    print(f"💰 Capital final: {capital:,.2f}")
+print("-" * 50)
+print(f"💰 Capital final: {capital:,.2f}")
 
-    generar_reporte(CAPITAL_INICIAL, capital, capital_curve)
+generar_reporte(CAPITAL_INICIAL, capital, capital_curve)
 
-# =========================
-# GRÁFICO
-# =========================
+    # =========================
+    # GRÁFICO
+    # =========================
+print(f"Datos en curva: {len(capital_curve)}") 
+        
 plt.plot(capital_curve)
 plt.title("Curva de Capital – Trading Lab")
 plt.xlabel("Tiempo")
 plt.ylabel("Capital ($)")
 plt.show()
 
-# update proyecto completo
-# conexión final ok
+    # update proyecto completo
+    # conexión final ok
